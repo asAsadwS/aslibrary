@@ -1,0 +1,234 @@
+// aslibrary
+// Copyright (C) 2026 asAsadwS
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the Lesser GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// Lesser GNU General Public License for more details.
+//
+// You should have received a copy of the Lesser GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+const std = @import("std");
+
+pub const AnyStackUnmanaged = struct {
+    stack: []u8,
+    top: usize,
+
+    pub fn init(allocator: std.mem.Allocator, init_size: usize) error{OutOfMemory}!AnyStackUnmanaged {
+        const stack = try allocator.alloc(u8, init_size);
+        @memset(stack, 0);
+        return AnyStackUnmanaged{
+            .stack = stack,
+            .top = 0,
+        };
+    }
+
+    pub fn deinit(self: *AnyStackUnmanaged, allocator: std.mem.Allocator) void {
+        allocator.free(self.stack);
+        self.* = AnyStackUnmanaged{
+            .stack = undefined,
+            .top = undefined,
+        };
+    }
+
+    pub fn push(self: *AnyStackUnmanaged, comptime T: type, data: T) error{OutOfMemory}!void {
+        const data_size: usize = comptime @sizeOf(T);
+
+        if (self.stack.len - self.top < data_size) {
+            return error.OutOfMemory;
+        }
+
+        const data_ptr: [*]const u8 = @ptrCast(&data);
+        const data_array = data_ptr[0..data_size];
+        const target = self.stack[self.top .. self.top + data_size];
+        @memcpy(target, data_array);
+        self.top += data_size;
+    }
+
+    pub fn pop(self: *AnyStackUnmanaged, comptime T: type) ?T {
+        const data_size: usize = comptime @sizeOf(T);
+
+        if (self.top < data_size) {
+            return null;
+        }
+
+        const target = self.stack[self.top - data_size .. self.top];
+        var data: T = undefined;
+        const data_ptr: [*]u8 = @ptrCast(&data);
+        const data_array = data_ptr[0..data_size];
+        @memcpy(data_array, target);
+        self.top -= data_size;
+        return data;
+    }
+
+    pub fn clear(self: *AnyStackUnmanaged) void {
+        self.top = 0;
+    }
+};
+
+test "AnyStackManaged" {
+    const allocator = std.testing.allocator;
+    const expectEqual = std.testing.expectEqual;
+    const expectError = std.testing.expectError;
+
+    var anystack = try AnyStackUnmanaged.init(allocator, 1);
+    try expectError(error.OutOfMemory, anystack.push(u64, 100));
+    anystack.deinit(allocator);
+
+    anystack = try AnyStackUnmanaged.init(allocator, 1024);
+    try anystack.push(u8, 1);
+    try anystack.push(u64, 2);
+    if (anystack.pop(u64)) |data| {
+        try expectEqual(2, data);
+    }
+
+    if (anystack.pop(u8)) |data| {
+        try expectEqual(1, data);
+    }
+
+    anystack.deinit(allocator);
+}
+
+pub const AnyStackManaged = struct {
+    allocator: std.mem.Allocator,
+    stack: AnyStackUnmanaged,
+
+    pub fn init(allocator: std.mem.Allocator, init_size: usize) error{OutOfMemory}!AnyStackManaged {
+        const stack = try AnyStackUnmanaged.init(allocator, init_size);
+        return AnyStackManaged{
+            .stack = stack,
+            .allocator = allocator,
+        };
+    }
+
+    pub fn deinit(self: *AnyStackManaged) void {
+        self.stack.deinit(self.allocator);
+        self.* = AnyStackManaged{
+            .stack = undefined,
+            .allocator = undefined,
+        };
+    }
+
+    pub fn push(self: *AnyStackManaged, comptime T: type, data: T) error{OutOfMemory}!void {
+        try self.stack.push(T, data);
+    }
+
+    pub fn pop(self: *AnyStackManaged, comptime T: type) ?T {
+        return self.stack.pop(T);
+    }
+
+    pub fn clear(self: *AnyStackManaged) void {
+        self.stack.clear();
+    }
+};
+
+pub fn TypedStackUnmanaged(T: type) type {
+    return struct {
+        const Self = @This();
+
+        stack: []T,
+        top: usize,
+
+        pub fn init(allocator: std.mem.Allocator, init_size: usize) error{OutOfMemory}!Self {
+            const stack = try allocator.alloc(T, init_size);
+            return Self{
+                .stack = stack,
+                .top = 0,
+            };
+        }
+
+        pub fn push(self: *Self, data: T) error{OutOfMemory}!void {
+            if (self.stack.len <= self.top) {
+                return error.OutOfMemory;
+            }
+
+            self.stack[self.top] = data;
+            self.top += 1;
+        }
+
+        pub fn pop(self: *Self) ?T {
+            if (self.top == 0) {
+                return null;
+            }
+            self.top -= 1;
+            const top = self.top;
+            return self.stack[top];
+        }
+
+        pub fn clear(self: *Self) void {
+            self.top = 0;
+        }
+
+        pub fn deinit(self: *Self, allocator: std.mem.Allocator) void {
+            allocator.free(self.stack);
+            self.* = Self{
+                .stack = undefined,
+                .top = 0,
+            };
+        }
+    };
+}
+
+pub fn TypedStackManaged(T: type) type {
+    return struct {
+        const Self = @This();
+        const Inner = TypedStackUnmanaged(T);
+
+        allocator: std.mem.Allocator,
+        stack: Inner,
+
+        pub fn init(allocator: std.mem.Allocator, init_size: usize) error{OutOfMemory}!Self {
+            const stack = try Inner.init(allocator, init_size);
+            return Self{
+                .stack = stack,
+                .allocator = allocator,
+            };
+        }
+
+        pub fn push(self: *Self, data: T) error{OutOfMemory}!void {
+            try self.stack.push(data);
+        }
+
+        pub fn pop(self: *Self) ?T {
+            return self.stack.pop();
+        }
+
+        pub fn clear(self: *Self) void {
+            self.stack.clear();
+        }
+
+        pub fn deinit(self: *Self) void {
+            self.stack.deinit(self.allocator);
+            self.* = Self{
+                .allocator = undefined,
+                .stack = undefined,
+            };
+        }
+    };
+}
+
+test "TypedStackManaged(u64)" {
+    const allocator = std.testing.allocator;
+    var stack = try TypedStackManaged(u64).init(allocator, 1024);
+    defer stack.deinit();
+
+    for (0..1000) |i| {
+        const u64_data: u64 = @truncate(i);
+
+        try stack.push(u64_data);
+    }
+
+    for (0..1000) |i| {
+        const u64_data: u64 = @truncate(999 - i);
+
+        if (stack.pop()) |data| {
+            try std.testing.expectEqual(u64_data, data);
+        }
+    }
+}
