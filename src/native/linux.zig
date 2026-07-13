@@ -1,4 +1,4 @@
-const builtin = @import("bulitin");
+const builtin = @import("builtin");
 
 pub const impl = switch (builtin.cpu.arch) {
     .x86_64 => x86_64,
@@ -91,7 +91,7 @@ const aarch64 = struct {
         return asm volatile ("svc"
             : [ret] "=x0" (-> usize),
             : [call_num] "{x8}" (call_num),
-              [a] "x1" (a),
+              [a] "x0" (a),
             : .{});
     }
 
@@ -163,7 +163,7 @@ const arm = struct {
         return asm volatile ("svc"
             : [ret] "=r0" (-> usize),
             : [call_num] "{r7}" (call_num),
-              [a] "r1" (a),
+              [a] "r0" (a),
             : .{});
     }
 
