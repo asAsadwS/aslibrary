@@ -284,6 +284,7 @@ test "SlotMapManaged(u32)" {
 //     };
 // }
 
+// TODO: Change to u64 for better performence
 pub const BitmapUnmanaged = struct {
     array: []u8,
 
@@ -399,6 +400,7 @@ pub const BitmapUnmanaged = struct {
     }
 };
 
+// This could be improved. Please use std.hash_map now.
 pub const KeyPairHashMapUnmanaged = struct {
     const Entry = struct {
         key: u64,
@@ -426,6 +428,11 @@ pub const KeyPairHashMapUnmanaged = struct {
     pub fn put(self: *KeyPairHashMapUnmanaged, key: u64, value: u64) error{OutOfMemory}!void {
         const hashed_key = hash(key);
         const position = hashed_key % self.pair.len;
+
+        const is_exist = self.findFrom(key, position, true);
+        if (is_exist) |exist| {
+            self.pair[exist].data = value;
+        }
 
         const usable_position = self.used.findFirstFrom(false, position);
         if (usable_position) |usable| {
@@ -473,6 +480,7 @@ pub const KeyPairHashMapUnmanaged = struct {
     }
 };
 
+// This could be improved. Please use std.hash_map.String now.
 pub fn StringHashMapUnmanaged(T: type) type {
     return struct {
         const Self = @This();

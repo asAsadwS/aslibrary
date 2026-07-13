@@ -10,5 +10,13 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/aslibrary.zig"),
     });
 
-    _ = module;
+    const unit_test_exe = b.addTest(.{
+        .root_module = module,
+    });
+
+    const unit_test_run = b.addRunArtifact(unit_test_exe);
+
+    const test_step = b.step("test", "Test this library");
+
+    test_step.dependOn(&unit_test_run.step);
 }

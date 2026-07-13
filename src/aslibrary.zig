@@ -14,6 +14,9 @@
 // You should have received a copy of the Lesser GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+//! All aslibrary data structures without annotation are constant capacity.
+//!
+
 const std = @import("std");
 pub const log = @import("log.zig");
 pub const array = @import("array.zig");
