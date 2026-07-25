@@ -22,13 +22,13 @@ pub const ULIError = error{
     OutOfMemory,
 };
 
-// Note: ULI is not URI, which have more restrict format requirement.
-// For ULI, we only need to handle this format:
-// ULI don't handle the escape characters now. It is a feature in plan.
-// scheme://path
-// scheme allows from 0 to 9, a to z, A to Z, -, length greater than 0
-// scheme will be convert to lowercase in parse()
-// path allow any character
+/// Note: ULI is not URI, which have more restrict format requirement.
+/// For ULI, we only need to handle this format:
+/// ULI don't handle the escape characters now. It is a feature in plan.
+/// scheme://path
+/// scheme allows from 0 to 9, a to z, A to Z, -, length greater than 0
+/// scheme will be convert to lowercase in parse()
+/// path allow any character
 pub const ULI = struct {
     protocol: usize,
     path: []u8,

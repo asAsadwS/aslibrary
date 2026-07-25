@@ -16,6 +16,8 @@
 
 const std = @import("std");
 
+/// Type-ereased Stack
+/// Caller must remember the sequence of element, and pop them in order.
 pub const AnyStackUnmanaged = struct {
     stack: []u8,
     top: usize,
@@ -37,11 +39,11 @@ pub const AnyStackUnmanaged = struct {
         };
     }
 
-    pub fn push(self: *AnyStackUnmanaged, comptime T: type, data: T) error{OutOfMemory}!void {
+    pub fn push(self: *AnyStackUnmanaged, comptime T: type, data: T) error{OutOfCapacity}!void {
         const data_size: usize = comptime @sizeOf(T);
 
         if (self.stack.len - self.top < data_size) {
-            return error.OutOfMemory;
+            return error.OutOfCapacity;
         }
 
         const data_ptr: [*]const u8 = @ptrCast(&data);
@@ -115,7 +117,7 @@ pub const AnyStackManaged = struct {
         };
     }
 
-    pub fn push(self: *AnyStackManaged, comptime T: type, data: T) error{OutOfMemory}!void {
+    pub fn push(self: *AnyStackManaged, comptime T: type, data: T) error{OutOfCapacity}!void {
         try self.stack.push(T, data);
     }
 
@@ -128,6 +130,7 @@ pub const AnyStackManaged = struct {
     }
 };
 
+/// Single type stack
 pub fn TypedStackUnmanaged(T: type) type {
     return struct {
         const Self = @This();
@@ -143,9 +146,9 @@ pub fn TypedStackUnmanaged(T: type) type {
             };
         }
 
-        pub fn push(self: *Self, data: T) error{OutOfMemory}!void {
+        pub fn push(self: *Self, data: T) error{OutOfCapacity}!void {
             if (self.stack.len <= self.top) {
-                return error.OutOfMemory;
+                return error.OutOfCapacity;
             }
 
             self.stack[self.top] = data;
@@ -162,6 +165,13 @@ pub fn TypedStackUnmanaged(T: type) type {
 
         pub fn count(self: *const Self) usize {
             return self.top;
+        }
+
+        pub fn peek(self: *const Self) ?T {
+            if (self.top == 0) {
+                return null;
+            }
+            return self.stack[self.top - 1];
         }
 
         pub fn pop(self: *Self) ?T {
@@ -203,7 +213,7 @@ pub fn TypedStackManaged(T: type) type {
             };
         }
 
-        pub fn push(self: *Self, data: T) error{OutOfMemory}!void {
+        pub fn push(self: *Self, data: T) error{OutOfCapacity}!void {
             try self.stack.push(data);
         }
 
@@ -217,6 +227,10 @@ pub fn TypedStackManaged(T: type) type {
 
         pub fn count(self: *const Self) usize {
             return self.stack.count();
+        }
+
+        pub fn peek(self: *const Self) ?T {
+            return self.stack.peek();
         }
 
         pub fn clear(self: *Self) void {
@@ -253,6 +267,8 @@ test "TypedStackManaged(u64)" {
     }
 }
 
+/// Typed stack with layer support
+/// All pushs/pops operates on current layer.
 pub fn TypedLayeredStackUnmanaged(T: type) type {
     return struct {
         data: []T,
@@ -289,11 +305,16 @@ pub fn TypedLayeredStackUnmanaged(T: type) type {
             };
         }
 
+        /// Create a new layer
+        /// All pushs/pops later without another newLayer will operate on this layer
         pub fn newLayer(self: *Self) error{OutOfMemory}!void {
             try self.stack.push(self.current);
             self.current = 0;
         }
 
+        /// Delete a new layer
+        /// All pushs/pops later without another newLayer will operate on previous layer.
+        /// Current layer will be deleted.
         pub fn deleteLayer(self: *Self) void {
             self.top -= self.current;
             const prev_count = self.stack.pop();
@@ -304,9 +325,10 @@ pub fn TypedLayeredStackUnmanaged(T: type) type {
             }
         }
 
-        pub fn push(self: *Self, data: T) error{OutOfMemory}!void {
+        /// push operates on current layer
+        pub fn push(self: *Self, data: T) error{OutOfCapacity}!void {
             if (self.data.len <= self.top) {
-                return error.OutOfMemory;
+                return error.OutOfCapacity;
             }
 
             self.data[self.top] = data;
@@ -314,6 +336,7 @@ pub fn TypedLayeredStackUnmanaged(T: type) type {
             self.current += 1;
         }
 
+        /// pop operates on current layer
         pub fn pop(self: *Self) ?T {
             if (self.top == 0 or self.current == 0) {
                 return null;
@@ -321,7 +344,15 @@ pub fn TypedLayeredStackUnmanaged(T: type) type {
 
             self.top -= 1;
             self.current -= 1;
-            return self.data[self.top + 1];
+            return self.data[self.top];
+        }
+
+        pub fn peek(self: *const Self) ?T {
+            if (self.current == 0) {
+                return null;
+            }
+
+            return self.data[self.top - 1];
         }
 
         pub fn count(self: *const Self) usize {
@@ -356,18 +387,24 @@ pub fn TypedLayeredStackManaged(T: type) type {
             };
         }
 
+        /// Create a new layer
+        /// All pushs/pops later without another newLayer will operate on this layer
         pub fn newLayer(self: *Self) error{OutOfMemory}!void {
             return try self.stack.newLayer();
         }
 
+        /// Delete a new layer
+        /// All pushs/pops later without another newLayer will operate on previous layer. Current layer will be deleted.
         pub fn deleteLayer(self: *Self) void {
             self.stack.deleteLayer();
         }
 
-        pub fn push(self: *Self, data: T) error{OutOfMemory}!void {
+        /// push operates on current layer
+        pub fn push(self: *Self, data: T) error{OutOfCapacity}!void {
             return try self.stack.push(data);
         }
 
+        /// pop operates on current layer
         pub fn pop(self: *Self) ?T {
             return self.stack.pop();
         }
