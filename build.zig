@@ -14,6 +14,8 @@ pub fn build(b: *std.Build) void {
         .root_module = module,
     });
 
+    b.installArtifact(unit_test_exe);
+
     const unit_test_run = b.addRunArtifact(unit_test_exe);
 
     const test_step = b.step("test", "Test this library");

@@ -152,6 +152,18 @@ pub fn TypedStackUnmanaged(T: type) type {
             self.top += 1;
         }
 
+        pub fn at(self: *const Self, position: usize) ?T {
+            if (self.top <= position) {
+                return null;
+            }
+
+            return self.stack[position];
+        }
+
+        pub fn count(self: *const Self) usize {
+            return self.top;
+        }
+
         pub fn pop(self: *Self) ?T {
             if (self.top == 0) {
                 return null;
@@ -199,6 +211,14 @@ pub fn TypedStackManaged(T: type) type {
             return self.stack.pop();
         }
 
+        pub fn at(self: *const Self, position: usize) ?T {
+            return self.stack.at(position);
+        }
+
+        pub fn count(self: *const Self) usize {
+            return self.stack.count();
+        }
+
         pub fn clear(self: *Self) void {
             self.stack.clear();
         }
@@ -231,4 +251,164 @@ test "TypedStackManaged(u64)" {
             try std.testing.expectEqual(u64_data, data);
         }
     }
+}
+
+pub fn TypedLayeredStackUnmanaged(T: type) type {
+    return struct {
+        data: []T,
+        stack: TypedStackUnmanaged(usize),
+        current: usize,
+        top: usize,
+
+        const Self = @This();
+
+        pub fn init(allocator: std.mem.Allocator, total_size: usize, layer_count: usize) error{OutOfMemory}!Self {
+            const data = try allocator.alloc(T, total_size);
+            errdefer allocator.free(data);
+
+            const stack = try TypedStackUnmanaged(usize).init(allocator, layer_count);
+            errdefer stack.deinit(allocator);
+
+            return Self{
+                .data = data,
+                .stack = stack,
+                .current = 0,
+                .top = 0,
+            };
+        }
+
+        pub fn deinit(self: *Self, allocator: std.mem.Allocator) void {
+            allocator.free(self.data);
+            self.stack.deinit(allocator);
+
+            self.* = .{
+                .current = undefined,
+                .data = undefined,
+                .stack = undefined,
+                .top = 0,
+            };
+        }
+
+        pub fn newLayer(self: *Self) error{OutOfMemory}!void {
+            try self.stack.push(self.current);
+            self.current = 0;
+        }
+
+        pub fn deleteLayer(self: *Self) void {
+            self.top -= self.current;
+            const prev_count = self.stack.pop();
+            if (prev_count) |real_count| {
+                self.current = real_count;
+            } else {
+                self.current = 0;
+            }
+        }
+
+        pub fn push(self: *Self, data: T) error{OutOfMemory}!void {
+            if (self.data.len <= self.top) {
+                return error.OutOfMemory;
+            }
+
+            self.data[self.top] = data;
+            self.top += 1;
+            self.current += 1;
+        }
+
+        pub fn pop(self: *Self) ?T {
+            if (self.top == 0 or self.current == 0) {
+                return null;
+            }
+
+            self.top -= 1;
+            self.current -= 1;
+            return self.data[self.top + 1];
+        }
+
+        pub fn count(self: *const Self) usize {
+            return self.current;
+        }
+
+        pub fn total(self: *const Self) usize {
+            return self.top;
+        }
+    };
+}
+
+pub fn TypedLayeredStackManaged(T: type) type {
+    return struct {
+        stack: TypedLayeredStackUnmanaged(T),
+        allocator: std.mem.Allocator,
+
+        const Self = @This();
+
+        pub fn init(allocator: std.mem.Allocator, total_size: usize, layer_count: usize) error{OutOfMemory}!Self {
+            return Self{
+                .allocator = allocator,
+                .stack = try TypedLayeredStackUnmanaged(T).init(allocator, total_size, layer_count),
+            };
+        }
+
+        pub fn deinit(self: *Self) void {
+            self.stack.deinit(self.allocator);
+            self.* = .{
+                .allocator = undefined,
+                .stack = undefined,
+            };
+        }
+
+        pub fn newLayer(self: *Self) error{OutOfMemory}!void {
+            return try self.stack.newLayer();
+        }
+
+        pub fn deleteLayer(self: *Self) void {
+            self.stack.deleteLayer();
+        }
+
+        pub fn push(self: *Self, data: T) error{OutOfMemory}!void {
+            return try self.stack.push(data);
+        }
+
+        pub fn pop(self: *Self) ?T {
+            return self.stack.pop();
+        }
+
+        pub fn count(self: *const Self) usize {
+            return self.stack.count();
+        }
+
+        pub fn total(self: *const Self) usize {
+            return self.stack.total();
+        }
+    };
+}
+
+test "TypedLayeredStackManaged(u64)" {
+    const allocator = std.testing.allocator;
+    const expectEqual = std.testing.expectEqual;
+
+    var stack = try TypedLayeredStackManaged(u64).init(allocator, 16384, 128);
+    defer stack.deinit();
+
+    try stack.newLayer();
+    for (0..64) |i| {
+        try stack.push(i);
+    }
+    for (0..64) |_| {
+        try stack.newLayer();
+    }
+
+    try expectEqual(64, stack.total());
+    try expectEqual(0, stack.count());
+
+    for (0..64) |_| {
+        stack.deleteLayer();
+    }
+
+    try expectEqual(64, stack.total());
+    try expectEqual(64, stack.count());
+
+    stack.deleteLayer();
+
+    try expectEqual(0, stack.total());
+    try expectEqual(0, stack.count());
 }
