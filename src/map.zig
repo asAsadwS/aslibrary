@@ -99,7 +99,8 @@ pub fn SlotMapUnmanaged(T: type) type {
             };
         }
 
-        pub fn alloc(self: *Self) error{OutOfMemory}!u64 {
+        // pub fn alloc(self: *Self) error{OutOfMemory}!u64 {
+        pub fn alloc(self: *Self) error{OutOfCapacity}!u64 {
             if (self.first_free < self.slot.len) {
                 self.slot[self.first_free].version += 1;
 
@@ -112,7 +113,8 @@ pub fn SlotMapUnmanaged(T: type) type {
                     .version = self.slot[self.first_free].version,
                 }));
             } else {
-                return error.OutOfMemory;
+                // return error.OutOfMemory;
+                return error.OutOfCapacity;
             }
         }
 
@@ -224,7 +226,8 @@ pub fn SlotMapManaged(T: type) type {
             self.map.deinit(self.allocator);
         }
 
-        pub fn alloc(self: *Self) error{OutOfMemory}!u64 {
+        // pub fn alloc(self: *Self) error{OutOfMemory}!u64 {
+        pub fn alloc(self: *Self) error{OutOfCapacity}!u64 {
             return self.map.alloc();
         }
 
@@ -425,7 +428,8 @@ pub const KeyPairHashMapUnmanaged = struct {
         };
     }
 
-    pub fn put(self: *KeyPairHashMapUnmanaged, key: u64, value: u64) error{OutOfMemory}!void {
+    // pub fn put(self: *KeyPairHashMapUnmanaged, key: u64, value: u64) error{OutOfMemory}!void {
+    pub fn put(self: *KeyPairHashMapUnmanaged, key: u64, value: u64) error{OutOfCapacity}!void {
         const hashed_key = hash(key);
         const position = hashed_key % self.pair.len;
 
@@ -443,7 +447,8 @@ pub const KeyPairHashMapUnmanaged = struct {
             };
         }
 
-        return error.OutOfMemory;
+        // return error.OutOfMemory;
+        return error.OutOfCapacity;
     }
 
     pub fn get(self: *const KeyPairHashMapUnmanaged, key: u64) ?u64 {
@@ -521,7 +526,8 @@ pub fn StringHashMapUnmanaged(T: type) type {
             };
         }
 
-        pub fn put(self: *Self, string: []const u8, data: T) error{OutOfMemory}!u64 {
+        // pub fn put(self: *Self, string: []const u8, data: T) error{OutOfMemory}!u64 {
+        pub fn put(self: *Self, string: []const u8, data: T) error{OutOfCapacity}!u64 {
             const key = hash(string);
             const position = key % self.string.len;
 
@@ -539,7 +545,8 @@ pub fn StringHashMapUnmanaged(T: type) type {
                 return usable;
             }
 
-            return error.OutOfMemory;
+            // return error.OutOfMemory;
+            return error.OutOfCapacity;
         }
 
         pub fn get(self: *const Self, string: []const u8) ?T {

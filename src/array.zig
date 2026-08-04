@@ -85,15 +85,18 @@ pub fn StableIndexArrayUnmanaged(T: type) type {
             }
         }
 
-        pub fn alloc(self: *Self, allocator: std.mem.Allocator) error{OutOfMemory}!usize {
+        // pub fn alloc(self: *Self, allocator: std.mem.Allocator) error{OutOfMemory}!usize {
+        pub fn alloc(self: *Self) error{OutOfCapacity}!usize {
             if (self.used == self.dindex.len) {
-                var new = try Self.init(allocator, 2 * self.dindex.len);
-                @memcpy(new.data[0..self.dindex.len], self.data);
-                @memcpy(new.dindex[0..self.dindex.len], self.dindex);
-                new.used = self.used;
-                allocator.free(self.data);
-                allocator.free(self.dindex);
-                self.* = new;
+                // var new = try Self.init(allocator, 2 * self.dindex.len);
+                // @memcpy(new.data[0..self.dindex.len], self.data);
+                // @memcpy(new.dindex[0..self.dindex.len], self.dindex);
+                // new.used = self.used;
+                // allocator.free(self.data);
+                // allocator.free(self.dindex);
+                // self.* = new;
+
+                return error.OutOfCapacity;
             }
 
             self.dindex[self.used] = self.used;
@@ -160,8 +163,10 @@ pub fn StableIndexArrayManaged(T: type) type {
             self.array.swap(a, b);
         }
 
-        pub fn alloc(self: *Self) error{OutOfMemory}!usize {
-            return try self.array.alloc(self.allocator);
+        // pub fn alloc(self: *Self) error{OutOfMemory}!usize {
+        pub fn alloc(self: *Self) error{OutOfCapacity}!usize {
+            // return try self.array.alloc(self.allocator);
+            return try self.array.alloc();
         }
 
         pub fn free(self: *Self, index: usize) error{OutOfRange}!void {
@@ -276,17 +281,19 @@ pub fn StableLookupArrayUnmanaged(T: type) type {
             return null;
         }
 
-        pub fn alloc(self: *Self, allocator: std.mem.Allocator) error{OutOfMemory}!usize {
+        // pub fn alloc(self: *Self, allocator: std.mem.Allocator) error{OutOfMemory}!usize {
+        pub fn alloc(self: *Self) error{OutOfCapacity}!usize {
             if (self.used == self.dindex.len) {
-                var new = try Self.init(allocator, 2 * self.dindex.len);
-                @memcpy(new.data[0..self.dindex.len], self.data);
-                @memcpy(new.dindex[0..self.dindex.len], self.dindex);
-                @memcpy(new.reindex[0..self.dindex.len], self.reindex);
-                new.used = self.used;
-                allocator.free(self.data);
-                allocator.free(self.dindex);
-                allocator.free(self.reindex);
-                self.* = new;
+                // var new = try Self.init(allocator, 2 * self.dindex.len);
+                // @memcpy(new.data[0..self.dindex.len], self.data);
+                // @memcpy(new.dindex[0..self.dindex.len], self.dindex);
+                // @memcpy(new.reindex[0..self.dindex.len], self.reindex);
+                // new.used = self.used;
+                // allocator.free(self.data);
+                // allocator.free(self.dindex);
+                // allocator.free(self.reindex);
+                // self.* = new;
+                return error.OutOfCapacity;
             }
 
             self.reindex[self.used] = self.used;
@@ -358,8 +365,10 @@ pub fn StableLookupArrayManaged(T: type) type {
             return self.array.lookup(data, equal_func);
         }
 
-        pub fn alloc(self: *Self) error{OutOfMemory}!usize {
-            return try self.array.alloc(self.allocator);
+        // pub fn alloc(self: *Self) error{OutOfMemory}!usize {
+        pub fn alloc(self: *Self) error{OutOfCapacity}!usize {
+            // return try self.array.alloc(self.allocator);
+            return try self.array.alloc();
         }
 
         pub fn free(self: *Self, index: usize) error{OutOfRange}!void {
