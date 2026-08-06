@@ -80,7 +80,7 @@ test "AnyStackManaged" {
     const expectError = std.testing.expectError;
 
     var anystack = try AnyStackUnmanaged.init(allocator, 1);
-    try expectError(error.OutOfMemory, anystack.push(u64, 100));
+    try expectError(error.OutOfCapacity, anystack.push(u64, 100));
     anystack.deinit(allocator);
 
     anystack = try AnyStackUnmanaged.init(allocator, 1024);
@@ -307,7 +307,7 @@ pub fn TypedLayeredStackUnmanaged(T: type) type {
 
         /// Create a new layer
         /// All pushs/pops later without another newLayer will operate on this layer
-        pub fn newLayer(self: *Self) error{OutOfMemory}!void {
+        pub fn newLayer(self: *Self) error{OutOfCapacity}!void {
             try self.stack.push(self.current);
             self.current = 0;
         }
@@ -389,7 +389,7 @@ pub fn TypedLayeredStackManaged(T: type) type {
 
         /// Create a new layer
         /// All pushs/pops later without another newLayer will operate on this layer
-        pub fn newLayer(self: *Self) error{OutOfMemory}!void {
+        pub fn newLayer(self: *Self) error{OutOfCapacity}!void {
             return try self.stack.newLayer();
         }
 

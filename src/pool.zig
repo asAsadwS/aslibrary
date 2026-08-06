@@ -53,7 +53,7 @@ pub const StringPoolUnmanaged = struct {
         };
     }
 
-    pub fn put(self: *StringPoolUnmanaged, allocator: std.mem.Allocator, string: []const u8) error{OutOfMemory}!u64 {
+    pub fn put(self: *StringPoolUnmanaged, allocator: std.mem.Allocator, string: []const u8) error{ OutOfMemory, OutOfCapacity }!u64 {
         const index = self.find(string);
 
         if (index) |i| {
@@ -71,7 +71,7 @@ pub const StringPoolUnmanaged = struct {
         }
     }
 
-    pub fn putToOwn(self: *StringPoolUnmanaged, allocator: std.mem.Allocator, string: []const u8) error{OutOfMemory}!u64 {
+    pub fn putToOwn(self: *StringPoolUnmanaged, allocator: std.mem.Allocator, string: []const u8) error{OutOfCapacity}!u64 {
         const index = self.find(string);
 
         if (index) |i| {
@@ -114,11 +114,11 @@ pub const StringPoolManaged = struct {
         };
     }
 
-    pub fn put(self: *StringPoolManaged, string: []const u8) error{OutOfMemory}!u64 {
+    pub fn put(self: *StringPoolManaged, string: []const u8) error{ OutOfMemory, OutOfCapacity }!u64 {
         return try self.pool.put(self.allocator, string);
     }
 
-    pub fn putToOwn(self: *StringPoolManaged, string: []const u8) error{OutOfMemory}!u64 {
+    pub fn putToOwn(self: *StringPoolManaged, string: []const u8) error{OutOfCapacity}!u64 {
         return try self.pool.putToOwn(self.allocator, string);
     }
 

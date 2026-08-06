@@ -13,6 +13,8 @@
 //
 // You should have received a copy of the Lesser GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! This is a single gate trit implement. Use compare to build the whole Trit world.
 const std = @import("std");
 
 pub const TriAddress = Trword;
@@ -26,9 +28,9 @@ pub const Trit = enum(u2) {
     /// Actually, compare(a, b) does calculate sign(b - a)
     pub fn compare(a: Trit, b: Trit) Trit {
         const truth_table = [3][3]Trit{
-            [_]Trit{ .zero, .pos, .pos },
-            [_]Trit{ .neg, .zero, .pos },
-            [_]Trit{ .neg, .neg, .zero },
+            [_]Trit{ .zero, .neg, .neg },
+            [_]Trit{ .pos, .zero, .neg },
+            [_]Trit{ .pos, .pos, .zero },
         };
 
         const a_int: u2 = @intFromEnum(a);
@@ -52,6 +54,98 @@ pub const Trit = enum(u2) {
             -1 => return .neg,
             _ => unreachable,
         }
+    }
+
+    pub fn reverse(value: Trit) Trit {
+        return Trit.compare(.zero, value);
+    }
+
+    pub fn equal(a: Trit, b: Trit) Trit {
+        const t1 = a.reverse();
+        const t2 = b.reverse();
+        const t3 = t1.compare(t2);
+        const t4 = t3.compare(t2);
+        const t5 = b.compare(a);
+        const t6 = t5.compare(a);
+        const t7 = t4.compare(t6);
+        return t7;
+    }
+
+    pub fn combine(a: Trit, b: Trit) Trit {
+        const t1 = b.reverse();
+        const t2 = a.compare(t1);
+        return t2;
+    }
+
+    const AddResult = struct {
+        sum: Trit,
+        carry: Trit,
+    };
+
+    const MultiplyResult = struct {
+        result: Trit,
+        carry: Trit,
+    };
+
+    pub fn halfAdd(a: Trit, b: Trit) AddResult {
+        const carry = a.equal(b);
+        const t1 = b.reverse();
+        const t2 = a.compare(t1);
+        const t3 = t2.compare(carry);
+        const t4 = carry.compare(t3);
+        const t5 = t4.reverse();
+
+        return AddResult{
+            .sum = t5,
+            .carry = carry,
+        };
+    }
+
+    pub fn fullAdd(a: Trit, b: Trit, s: Trit) AddResult {
+        const t1 = a.halfAdd(b);
+        const t2 = t1.sum;
+        const t3 = t1.carry;
+        const t4 = t2.halfAdd(s);
+        const t5 = t4.sum;
+        const t6 = t3.equal(s);
+        return AddResult{
+            .sum = t5,
+            .carry = t6,
+        };
+    }
+
+    // Just for prove, there are some better ways.
+    pub fn halfMultiply(a: Trit, b: Trit) MultiplyResult {
+        const internal = struct {
+            pub fn internal(ai: Trit, bi: Trit) Trit {
+                const t1 = ai.equal(bi);
+                const t2 = ai.combine(bi);
+                const t3 = t2.reverse();
+
+                const t4 = t1.combine(t3);
+                const t5 = t1.combine(t4);
+
+                const t6 = t5.halfAdd(.pos);
+                const t7 = t6.sum.compare(.pos);
+                const t8 = t1.combine(t7);
+                const t9 = t1.combine(t8);
+                const t10 = t9.compare(t8);
+                return t10;
+            }
+        }.internal;
+
+        const t1 = internal(a, b);
+        const t2 = internal(a.reverse(), b);
+        const t3 = internal(a, b.reverse());
+        const t4 = internal(a.reverse(), b.reverse());
+        const t5 = t1.combine(t4);
+        const t6 = t2.combine(t3);
+        const t7 = t6.reverse();
+        const t8 = t5.combine(t7);
+        return MultiplyResult{
+            .result = t8,
+            .carry = .zero,
+        };
     }
 };
 
@@ -332,18 +426,74 @@ pub const TritMemoryUnmanaged = struct {
 test "Trit" {
     const expectEqual = std.testing.expectEqual;
 
-    try expectEqual(Trit.pos, Trit.compare(.zero, .pos));
-    try expectEqual(Trit.pos, Trit.compare(.neg, .pos));
-    try expectEqual(Trit.pos, Trit.compare(.neg, .zero));
+    try expectEqual(Trit.neg, Trit.compare(.zero, .pos));
+    try expectEqual(Trit.neg, Trit.compare(.neg, .pos));
+    try expectEqual(Trit.neg, Trit.compare(.neg, .zero));
     try expectEqual(Trit.zero, Trit.compare(.neg, .neg));
     try expectEqual(Trit.zero, Trit.compare(.zero, .zero));
     try expectEqual(Trit.zero, Trit.compare(.pos, .pos));
-    try expectEqual(Trit.neg, Trit.compare(.pos, .neg));
-    try expectEqual(Trit.neg, Trit.compare(.pos, .zero));
-    try expectEqual(Trit.neg, Trit.compare(.zero, .neg));
+    try expectEqual(Trit.pos, Trit.compare(.pos, .neg));
+    try expectEqual(Trit.pos, Trit.compare(.pos, .zero));
+    try expectEqual(Trit.pos, Trit.compare(.zero, .neg));
     try expectEqual(-1, Trit.neg.toBinary());
     try expectEqual(0, Trit.zero.toBinary());
     try expectEqual(1, Trit.pos.toBinary());
+
+    const equal_truth_table = [3][3]Trit{
+        [_]Trit{ .neg, .zero, .zero },
+        [_]Trit{ .zero, .zero, .zero },
+        [_]Trit{ .zero, .zero, .pos },
+    };
+
+    for ([_]Trit{ .neg, .zero, .pos }) |a| {
+        for ([_]Trit{ .neg, .zero, .pos }) |b| {
+            try expectEqual(equal_truth_table[@intFromEnum(a)][@intFromEnum(b)], a.equal(b));
+        }
+    }
+
+    const combine_truth_table = [3][3]Trit{
+        [_]Trit{ .neg, .neg, .zero },
+        [_]Trit{ .neg, .zero, .pos },
+        [_]Trit{ .zero, .pos, .pos },
+    };
+
+    for ([_]Trit{ .neg, .zero, .pos }) |a| {
+        for ([_]Trit{ .neg, .zero, .pos }) |b| {
+            try expectEqual(combine_truth_table[@intFromEnum(a)][@intFromEnum(b)], a.combine(b));
+        }
+    }
+
+    const half_add_sum_truth_table = [3][3]Trit{
+        [_]Trit{ .pos, .neg, .zero },
+        [_]Trit{ .neg, .zero, .pos },
+        [_]Trit{ .zero, .pos, .neg },
+    };
+
+    const half_add_carry_truth_table = [3][3]Trit{
+        [_]Trit{ .neg, .zero, .zero },
+        [_]Trit{ .zero, .zero, .zero },
+        [_]Trit{ .zero, .zero, .pos },
+    };
+
+    for ([_]Trit{ .neg, .zero, .pos }) |a| {
+        for ([_]Trit{ .neg, .zero, .pos }) |b| {
+            const result = a.halfAdd(b);
+            try expectEqual(half_add_sum_truth_table[@intFromEnum(a)][@intFromEnum(b)], result.sum);
+            try expectEqual(half_add_carry_truth_table[@intFromEnum(a)][@intFromEnum(b)], result.carry);
+        }
+    }
+
+    const half_multiply_truth_table = [3][3]Trit{
+        [_]Trit{ .pos, .zero, .neg },
+        [_]Trit{ .zero, .zero, .zero },
+        [_]Trit{ .neg, .zero, .pos },
+    };
+
+    for ([_]Trit{ .neg, .zero, .pos }) |a| {
+        for ([_]Trit{ .neg, .zero, .pos }) |b| {
+            try expectEqual(half_multiply_truth_table[@intFromEnum(a)][@intFromEnum(b)], a.halfMultiply(b).result);
+        }
+    }
 }
 
 test "Tryte" {

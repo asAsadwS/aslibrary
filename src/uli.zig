@@ -20,6 +20,7 @@ const aslib = @import("aslibrary.zig");
 pub const ULIError = error{
     InvalidProtocol,
     OutOfMemory,
+    OutOfCapacity,
 };
 
 /// Note: ULI is not URI, which have more restrict format requirement.
