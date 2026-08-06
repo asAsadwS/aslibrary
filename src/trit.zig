@@ -25,7 +25,6 @@ pub const Trit = enum(u2) {
     zero = 0b01,
     pos = 0b10,
 
-    /// Actually, compare(a, b) does calculate sign(b - a)
     pub fn compare(a: Trit, b: Trit) Trit {
         const truth_table = [3][3]Trit{
             [_]Trit{ .zero, .neg, .neg },
