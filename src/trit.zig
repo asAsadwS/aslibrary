@@ -354,10 +354,18 @@ pub const TritMemoryUnmanaged = struct {
         };
     }
 
-    pub fn setTritFromBinary(self: *TritMemoryUnmanaged, address: TriAddressEqual, data: Trit) void {
+    pub fn setTritFromBinary(self: *TritMemoryUnmanaged, address: TriAddressEqual, data: Trit) error{OutOfRange}!void {
         var trit_position: usize = undefined;
+        const length = self.trit.len * 4;
+        if (@abs(address) > length / 2) {
+            return error.OutOfRange;
+        }
+        if (address == 0) {
+            // Ignore address 0. Address 0 always .zero
+            return;
+        }
         if (address < 0) {
-            trit_position = self.trit.len * 4 - @abs(address);
+            trit_position = length - @abs(address);
         } else {
             trit_position = @intCast(address);
         }
@@ -372,15 +380,51 @@ pub const TritMemoryUnmanaged = struct {
         }
     }
 
-    pub fn getTrit(self: *const TritMemoryUnmanaged, address: TriAddress) Trit {
-        const binary_address = address.toBinary();
-        self.getTritFromBinary(binary_address);
+    pub fn setTrit(self: *TritMemoryUnmanaged, address: TriAddress, data: Trit) error{OutOfRange}!void {
+        return self.setTritFromBinary(address.toBinary(), data);
     }
 
-    pub fn getTritFromBinary(self: *const TritMemoryUnmanaged, address: TriAddressEqual) Trit {
+    pub fn setTryteFromBinary(self: *TritMemoryUnmanaged, address: TriAddressEqual, data: Tryte) error{OutOfRange}!void {
+        const trit = data.toTrit();
+        try self.setTritFromBinary(address - 1, trit[0]);
+        try self.setTritFromBinary(address, trit[1]);
+        try self.setTritFromBinary(address + 1, trit[2]);
+    }
+
+    pub fn setTryte(self: *TritMemoryUnmanaged, address: TriAddress, data: Tryte) error{OutOfRange}!void {
+        return self.setTryteFromBinary(address.toBinary(), data);
+    }
+
+    pub fn setTrwordFromBinary(self: *TritMemoryUnmanaged, address: TriAddressEqual, data: Trword) error{OutOfRange}!void {
+        const tryte = data.toTryte();
+        try self.setTryteFromBinary(address - 3, tryte[0]);
+        try self.setTryteFromBinary(address, tryte[1]);
+        try self.setTryteFromBinary(address + 3, tryte[2]);
+    }
+
+    pub fn setTrword(self: *TritMemoryUnmanaged, address: TriAddress, data: Trword) error{OutOfRange}!void {
+        return self.setTrwordFromBinary(address.toBinary(), data);
+    }
+
+    pub fn getTrit(self: *const TritMemoryUnmanaged, address: TriAddress) error{OutOfRange}!Trit {
+        const binary_address = address.toBinary();
+        return self.getTritFromBinary(binary_address);
+    }
+
+    pub fn getTritFromBinary(self: *const TritMemoryUnmanaged, address: TriAddressEqual) error{OutOfRange}!Trit {
         var trit_position: usize = undefined;
+        const length = self.trit.len * 4;
+        if (@abs(address) > length / 2) {
+            return error.OutOfRange;
+        }
+
+        if (address == 0) {
+            // Address 0 is always .zero.
+            return .zero;
+        }
+
         if (address < 0) {
-            trit_position = self.trit.len * 4 - @abs(address);
+            trit_position = length - @abs(address);
         } else {
             trit_position = @intCast(address);
         }
@@ -395,32 +439,46 @@ pub const TritMemoryUnmanaged = struct {
         };
     }
 
-    pub fn getTryte(self: *const TritMemoryUnmanaged, address: TriAddress) Tryte {
+    pub fn getTryte(self: *const TritMemoryUnmanaged, address: TriAddress) error{OutOfRange}!Tryte {
         const binary_address = address.toBinary();
         return self.getTryteFromBinary(binary_address);
     }
 
-    pub fn getTryteFromBinary(self: *const TritMemoryUnmanaged, address: TriAddressEqual) Tryte {
-        return Tryte.fromTrit(self.getTritFromBinary(address - 1), self.getTritFromBinary(address), self.getTritFromBinary(address + 1));
+    pub fn getTryteFromBinary(self: *const TritMemoryUnmanaged, address: TriAddressEqual) error{OutOfRange}!Tryte {
+        return Tryte.fromTrit(try self.getTritFromBinary(address - 1), try self.getTritFromBinary(address), try self.getTritFromBinary(address + 1));
     }
 
-    pub fn getTrword(self: *const TritMemoryUnmanaged, address: TriAddress) Trword {
+    pub fn getTrword(self: *const TritMemoryUnmanaged, address: TriAddress) error{OutOfRange}!Trword {
         const binary_address = address.toBinary();
         return self.getTrwordFromBinary(binary_address);
     }
 
-    fn getTrwordFromBinary(self: *const TritMemoryUnmanaged, address: TriAddressEqual) Trword {
-        return Trword.fromTryte(self.getTryteFromBinary(address - 3), self.getTryteFromBinary(address), self.getTryteFromBinary(address + 3));
+    fn getTrwordFromBinary(self: *const TritMemoryUnmanaged, address: TriAddressEqual) error{OutOfRange}!Trword {
+        return Trword.fromTryte(try self.getTryteFromBinary(address - 3), try self.getTryteFromBinary(address), try self.getTryteFromBinary(address + 3));
     }
 };
 
-// pub fn AlignForwardsInBinary(address: TriAddressEqual) TriAddressEqual {}
+const Alignment = enum(u4) {
+    trit = 1,
+    tryte = 3,
+    trword = 9,
+};
 
-// pub fn AlignBackwardsInBinary(address: TriAddressEqual) TriAddressEqual {}
+pub fn AlignForwardsInBinary(address: TriAddressEqual, comptime alignment: Alignment) TriAddressEqual {
+    return @divTrunc(address, @intFromEnum(alignment)) * @intFromEnum(alignment);
+}
 
-// pub fn AlignForward(address: TriAddress) TriAddress {}
+pub fn AlignBackwardsInBinary(address: TriAddressEqual, comptime alignment: Alignment) TriAddressEqual {
+    return @divTrunc(address + @intFromEnum(alignment) - 1, @intFromEnum(alignment)) * @intFromEnum(alignment);
+}
 
-// pub fn AlignBackwards(address: TriAddress) TriAddress {}
+pub fn AlignForward(address: TriAddress) TriAddress {
+    return TriAddress.fromBinary(AlignForwardsInBinary(address.toBinary()));
+}
+
+pub fn AlignBackwards(address: TriAddress) TriAddress {
+    return TriAddress.fromBinary(AlignBackwardsInBinary(address.toBinary()));
+}
 
 test "Trit" {
     const expectEqual = std.testing.expectEqual;
@@ -525,7 +583,7 @@ test "TritMemoryUnmanaged" {
     var memory = try TritMemoryUnmanaged.init(allocator, 2187);
     defer memory.deinit(allocator);
 
-    memory.setTritFromBinary(1, .pos);
-    memory.setTritFromBinary(-1, .neg);
-    try expectEqual(.PZN, memory.getTryteFromBinary(0));
+    try memory.setTritFromBinary(1, .pos);
+    try memory.setTritFromBinary(-1, .neg);
+    try expectEqual(.PZN, try memory.getTryteFromBinary(0));
 }
