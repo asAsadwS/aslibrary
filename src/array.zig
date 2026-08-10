@@ -125,6 +125,11 @@ pub fn StableIndexArrayUnmanaged(T: type) type {
         pub fn total(self: *const Self) usize {
             return self.dindex.len;
         }
+
+        pub fn clear(self: *Self) void {
+            @memset(self.dindex, 0);
+            self.used = 0;
+        }
     };
 }
 
@@ -183,6 +188,10 @@ pub fn StableIndexArrayManaged(T: type) type {
 
         pub fn total(self: *const Self) usize {
             return self.total();
+        }
+
+        pub fn clear(self: *Self) void {
+            return self.allocator.clear();
         }
     };
 }
